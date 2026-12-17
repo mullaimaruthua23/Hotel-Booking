@@ -28,7 +28,7 @@ public class HotelService {
     }
 
     public HotelDto getHotelById(Long id) {
-        return HotelDto.from(hotelRepo.findById(id).orElseThrow(() -> new RuntimeException("Hotel not found")));
+        return HotelDto.from(hotelRepo.findById(id).orElseThrow(() -> new IllegalArgumentException("Hotel not found")));
     }
 
     public List<RoomDto> getRoomsByHotel(Long hotelId) {
@@ -36,6 +36,7 @@ public class HotelService {
     }
 
     public List<RoomDto> getAvailableRooms(Long hotelId, LocalDate checkIn, LocalDate checkOut) {
+        BookingService.validateDates(checkIn, checkOut);
         return roomRepo.findAvailableRooms(hotelId, checkIn, checkOut).stream().map(RoomDto::from).collect(Collectors.toList());
     }
 
@@ -50,7 +51,7 @@ public class HotelService {
 
     @Transactional
     public HotelDto updateHotel(Long id, CreateHotelRequest req) {
-        Hotel hotel = hotelRepo.findById(id).orElseThrow(() -> new RuntimeException("Hotel not found"));
+        Hotel hotel = hotelRepo.findById(id).orElseThrow(() -> new IllegalArgumentException("Hotel not found"));
         hotel.setName(req.getName()); hotel.setLocation(req.getLocation());
         hotel.setDescription(req.getDescription()); hotel.setRating(req.getRating());
         hotel.setAmenities(req.getAmenities()); hotel.setImageUrl(req.getImageUrl());
@@ -59,7 +60,7 @@ public class HotelService {
 
     @Transactional
     public RoomDto addRoom(CreateRoomRequest req) {
-        Hotel hotel = hotelRepo.findById(req.getHotelId()).orElseThrow(() -> new RuntimeException("Hotel not found"));
+        Hotel hotel = hotelRepo.findById(req.getHotelId()).orElseThrow(() -> new IllegalArgumentException("Hotel not found"));
         Room room = roomRepo.save(Room.builder()
                 .hotel(hotel).roomType(req.getRoomType()).pricePerNight(req.getPricePerNight())
                 .capacity(req.getCapacity()).amenities(req.getAmenities())

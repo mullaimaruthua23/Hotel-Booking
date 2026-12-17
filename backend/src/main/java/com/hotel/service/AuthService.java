@@ -25,15 +25,15 @@ public class AuthService {
         try {
             authManager.authenticate(new UsernamePasswordAuthenticationToken(req.getEmail(), req.getPassword()));
         } catch (BadCredentialsException e) {
-            throw new RuntimeException("Invalid email or password");
+            throw new IllegalArgumentException("Invalid email or password");
         }
-        User user = userRepo.findByEmail(req.getEmail()).orElseThrow(() -> new RuntimeException("User not found"));
+        User user = userRepo.findByEmail(req.getEmail()).orElseThrow(() -> new IllegalArgumentException("User not found"));
         return buildResponse(user);
     }
 
     public AuthResponse register(RegisterRequest req) {
         if (userRepo.existsByEmail(req.getEmail()))
-            throw new RuntimeException("Email already registered");
+            throw new IllegalArgumentException("Email already registered");
         User user = userRepo.save(User.builder()
                 .name(req.getName()).email(req.getEmail())
                 .password(encoder.encode(req.getPassword()))

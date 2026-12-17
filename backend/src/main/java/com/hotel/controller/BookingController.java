@@ -31,8 +31,8 @@ public class BookingController {
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<BookingDto> getBooking(@PathVariable Long id) {
-        return ResponseEntity.ok(bookingService.getBookingById(id));
+    public ResponseEntity<BookingDto> getBooking(@PathVariable Long id, @AuthenticationPrincipal User user) {
+        return ResponseEntity.ok(bookingService.getBookingById(id, user.getId()));
     }
 
     @PutMapping("/{id}/cancel")

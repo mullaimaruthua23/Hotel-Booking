@@ -14,7 +14,11 @@ public class EmailService {
 
     private final JavaMailSender mailSender;
 
+    @org.springframework.beans.factory.annotation.Value("${app.mail.enabled:false}")
+    private boolean enabled;
+
     public void sendWelcomeEmail(String toEmail, String name) {
+        if (!enabled) return;
         try {
             SimpleMailMessage msg = new SimpleMailMessage();
             msg.setTo(toEmail);
@@ -22,11 +26,12 @@ public class EmailService {
             msg.setText("Dear " + name + ",\n\nWelcome to HotelBook! Your account has been created successfully.\n\nHappy Travelling!\nHotelBook Team");
             mailSender.send(msg);
         } catch (Exception e) {
-            log.warn("Email not sent to {} - {}", toEmail, e.getMessage());
+            log.warn("Welcome email not sent");
         }
     }
 
     public void sendBookingConfirmation(Booking b) {
+        if (!enabled) return;
         try {
             SimpleMailMessage msg = new SimpleMailMessage();
             msg.setTo(b.getUser().getEmail());
@@ -48,12 +53,13 @@ public class EmailService {
     }
 
     public void sendCancellationEmail(Booking b) {
+        if (!enabled) return;
         try {
             SimpleMailMessage msg = new SimpleMailMessage();
             msg.setTo(b.getUser().getEmail());
             msg.setSubject("Booking Cancelled - " + b.getHotel().getName());
             msg.setText("Dear " + b.getUser().getName() + ",\n\nYour booking #" + b.getId()
-                    + " has been CANCELLED.\nRefund will be processed in 5-7 business days.\n\nHotelBook Team");
+                    + " has been CANCELLED.\n\nHotelBook Team");
             mailSender.send(msg);
         } catch (Exception e) {
             log.warn("Cancellation email not sent - {}", e.getMessage());

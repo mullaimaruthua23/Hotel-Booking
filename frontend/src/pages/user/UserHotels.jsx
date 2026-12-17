@@ -9,8 +9,14 @@ function Stars({ rating }) {
   return <span className="stars">{'★'.repeat(Math.round(r))}{'☆'.repeat(5 - Math.round(r))} {r.toFixed(1)}</span>
 }
 
-function today()    { return new Date().toISOString().split('T')[0] }
-function tomorrow() { const d = new Date(); d.setDate(d.getDate() + 1); return d.toISOString().split('T')[0] }
+function localDate(offset) {
+  const date = new Date()
+  date.setDate(date.getDate() + offset)
+  return [date.getFullYear(), date.getMonth() + 1, date.getDate()]
+    .map(value => String(value).padStart(2, '0')).join('-')
+}
+function today() { return localDate(0) }
+function tomorrow() { return localDate(1) }
 
 export default function UserHotels() {
   const [hotels, setHotels]         = useState([])

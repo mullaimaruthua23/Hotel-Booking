@@ -31,7 +31,7 @@ export default function UserBookings() {
     setCancelling(true)
     try {
       await bookingApi.cancel(cancelId)
-      toast.success('Booking cancelled. Refund in 5–7 business days.')
+      toast.success('Booking cancelled.')
       setCancelId(null); load()
     } catch (err) {
       toast.error(errMsg(err))
@@ -145,7 +145,7 @@ export default function UserBookings() {
             <button className="modal-close" onClick={() => setCancelId(null)}>✕</button>
             <div className="modal-title">Cancel Booking #{cancelId}?</div>
             <p style={{ color: 'var(--text2)', fontSize: '.875rem', marginBottom: '1.25rem' }}>
-              This action cannot be undone. Refund will be processed in 5–7 business days.
+              This action cannot be undone.
             </p>
             <div className="modal-actions">
               <button className="btn btn-outline" onClick={() => setCancelId(null)}>Keep Booking</button>
