@@ -6,6 +6,8 @@ import com.hotel.repository.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.security.access.AccessDeniedException;
+import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -20,15 +22,21 @@ public class BookingService {
     private final UserRepository userRepo;
     private final EmailService emailService;
 
-    @Transactional
+    // A waiting transaction must see the previous reservation after acquiring the room lock.
+    @Transactional(isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     public BookingDto createBooking(Long userId, CreateBookingRequest req) {
-        User user   = userRepo.findById(userId).orElseThrow(() -> new RuntimeException("User not found"));
-        Room room   = roomRepo.findById(req.getRoomId()).orElseThrow(() -> new RuntimeException("Room not found"));
-        Hotel hotel = hotelRepo.findById(req.getHotelId()).orElseThrow(() -> new RuntimeException("Hotel not found"));
+        User user   = userRepo.findById(userId).orElseThrow(() -> new IllegalArgumentException("User not found"));
+        Room room   = roomRepo.lockById(req.getRoomId()).orElseThrow(() -> new IllegalArgumentException("Room not found"));
+        Hotel hotel = hotelRepo.findById(req.getHotelId()).orElseThrow(() -> new IllegalArgumentException("Hotel not found"));
 
-        if (!room.getIsAvailable()) throw new RuntimeException("Room is not available");
-        if (!req.getCheckInDate().isBefore(req.getCheckOutDate())) throw new RuntimeException("Check-out must be after check-in");
-        if (req.getGuests() > room.getCapacity()) throw new RuntimeException("Guests exceed room capacity of " + room.getCapacity());
+        if (!room.getHotel().getId().equals(hotel.getId()) || !hotel.getIsActive())
+            throw new IllegalArgumentException("Room does not belong to an active hotel");
+        validateDates(req.getCheckInDate(), req.getCheckOutDate());
+        if (bookingRepo.existsByRoomIdAndStatusAndCheckInDateLessThanAndCheckOutDateGreaterThan(
+                room.getId(), Booking.BookingStatus.CONFIRMED, req.getCheckOutDate(), req.getCheckInDate()))
+            throw new IllegalArgumentException("Room already booked for these dates");
+        if (!room.getIsAvailable()) throw new IllegalArgumentException("Room is not available");
+        if (req.getGuests() < 1 || req.getGuests() > room.getCapacity()) throw new IllegalArgumentException("Guests exceed room capacity of " + room.getCapacity());
 
         long nights = ChronoUnit.DAYS.between(req.getCheckInDate(), req.getCheckOutDate());
         Booking booking = bookingRepo.save(Booking.builder()
@@ -42,9 +50,9 @@ public class BookingService {
 
     @Transactional
     public BookingDto cancelBooking(Long bookingId, Long userId) {
-        Booking booking = bookingRepo.findById(bookingId).orElseThrow(() -> new RuntimeException("Booking not found"));
-        if (!booking.getUser().getId().equals(userId)) throw new RuntimeException("Not authorized");
-        if (booking.getStatus() == Booking.BookingStatus.CANCELLED) throw new RuntimeException("Already cancelled");
+        Booking booking = bookingRepo.findById(bookingId).orElseThrow(() -> new IllegalArgumentException("Booking not found"));
+        if (!booking.getUser().getId().equals(userId)) throw new AccessDeniedException("Not authorized");
+        if (booking.getStatus() != Booking.BookingStatus.CONFIRMED) throw new IllegalArgumentException("Only confirmed bookings can be cancelled");
         booking.setStatus(Booking.BookingStatus.CANCELLED);
         bookingRepo.save(booking);
         emailService.sendCancellationEmail(booking);
@@ -55,8 +63,15 @@ public class BookingService {
         return bookingRepo.findByUserIdOrderByBookedAtDesc(userId).stream().map(BookingDto::from).collect(Collectors.toList());
     }
 
-    public BookingDto getBookingById(Long id) {
-        return BookingDto.from(bookingRepo.findById(id).orElseThrow(() -> new RuntimeException("Booking not found")));
+    static void validateDates(LocalDate start, LocalDate end) {
+        if (start.isBefore(LocalDate.now()) || !start.isBefore(end))
+            throw new IllegalArgumentException("Choose a check-in today or later and a later check-out");
+    }
+
+    public BookingDto getBookingById(Long id, Long userId) {
+        Booking booking = bookingRepo.findById(id).orElseThrow(() -> new IllegalArgumentException("Booking not found"));
+        if (!booking.getUser().getId().equals(userId)) throw new AccessDeniedException("Not authorized");
+        return BookingDto.from(booking);
     }
 
     public List<BookingDto> getAllBookings() {
@@ -65,8 +80,13 @@ public class BookingService {
 
     @Transactional
     public BookingDto updateStatus(Long bookingId, String status) {
-        Booking booking = bookingRepo.findById(bookingId).orElseThrow(() -> new RuntimeException("Booking not found"));
-        booking.setStatus(Booking.BookingStatus.valueOf(status));
+        Booking booking = bookingRepo.findById(bookingId).orElseThrow(() -> new IllegalArgumentException("Booking not found"));
+        if (booking.getStatus() != Booking.BookingStatus.CONFIRMED)
+            throw new IllegalArgumentException("Closed bookings cannot be reopened");
+        Booking.BookingStatus next = Booking.BookingStatus.valueOf(status);
+        if (next == Booking.BookingStatus.COMPLETED && booking.getCheckOutDate().isAfter(LocalDate.now()))
+            throw new IllegalArgumentException("Cannot complete a stay before check-out");
+        booking.setStatus(next);
         return BookingDto.from(bookingRepo.save(booking));
     }
 

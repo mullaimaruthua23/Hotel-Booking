@@ -24,7 +24,6 @@ export default function Login() {
     } finally { setLoading(false) }
   }
 
-  const fill = (email, pw) => setForm({ email, password: pw })
 
   return (
     <div style={{
@@ -72,28 +71,6 @@ export default function Login() {
             </button>
           </form>
 
-          <div style={{
-            marginTop: '1.25rem', padding: '.85rem',
-            background: 'var(--bg3)', borderRadius: 8,
-            border: '1px solid var(--border)', fontSize: '.8rem'
-          }}>
-            <div style={{ color: 'var(--text3)', marginBottom: '.5rem', textTransform: 'uppercase', letterSpacing: '.04em', fontSize: '.7rem' }}>
-              Quick Demo Login
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '.3rem' }}>
-              {[
-                { label: '🟡 Admin', email: 'admin@hotel.com', pw: 'admin123' },
-                { label: '🟢 User',  email: 'user@hotel.com',  pw: 'user123' },
-              ].map(({ label, email, pw }) => (
-                <button key={email} onClick={() => fill(email, pw)} style={{
-                  background: 'none', border: 'none', cursor: 'pointer',
-                  color: 'var(--gold)', textAlign: 'left', padding: '.15rem 0', fontSize: '.8rem'
-                }}>
-                  {label}: {email} / {pw}
-                </button>
-              ))}
-            </div>
-          </div>
 
           <p style={{ textAlign: 'center', marginTop: '1rem', fontSize: '.85rem', color: 'var(--text2)' }}>
             New here?{' '}

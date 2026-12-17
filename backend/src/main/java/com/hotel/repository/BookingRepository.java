@@ -8,6 +8,9 @@ import java.util.List;
 public interface BookingRepository extends JpaRepository<Booking, Long> {
     List<Booking> findByUserIdOrderByBookedAtDesc(Long userId);
     List<Booking> findAllByOrderByBookedAtDesc();
+    boolean existsByRoomIdAndStatusAndCheckInDateLessThanAndCheckOutDateGreaterThan(
+            Long roomId, Booking.BookingStatus status, java.time.LocalDate end, java.time.LocalDate start);
+
     long countByStatus(Booking.BookingStatus status);
     @Query("SELECT COALESCE(SUM(b.totalPrice),0) FROM Booking b WHERE b.status='CONFIRMED' OR b.status='COMPLETED'")
     Double getTotalRevenue();

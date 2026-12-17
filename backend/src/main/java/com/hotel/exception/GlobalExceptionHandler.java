@@ -12,8 +12,8 @@ import java.util.Map;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
-    @ExceptionHandler(RuntimeException.class)
-    public ResponseEntity<Map<String,String>> handleRuntime(RuntimeException ex) {
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<Map<String,String>> handleRuntime(IllegalArgumentException ex) {
         return ResponseEntity.badRequest().body(Map.of("message", ex.getMessage()));
     }
 
@@ -32,6 +32,6 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Map<String,String>> handleGeneral(Exception ex) {
-        return ResponseEntity.internalServerError().body(Map.of("message", "Internal server error: " + ex.getMessage()));
+        return ResponseEntity.internalServerError().body(Map.of("message", "Internal server error"));
     }
 }

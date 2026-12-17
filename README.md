@@ -1,174 +1,106 @@
+# HotelBook · Room reservations
 
-🏨 Hotel Booking Website
-A full-stack Hotel Booking Platform that enables users to browse, select, and book hotel rooms efficiently through a secure and scalable system.
+A full-stack team project built with **Java 17, Spring Boot, React and MySQL**. Guests browse hotels, check dates and manage reservations. Administrators manage inventory and track booking status.
 
-Project Overview
+[Booking rules](backend/src/main/java/com/hotel/service/BookingService.java) · [API tests](backend/src/test/java/com/hotel/BookingApiTest.java) · [React client](frontend/src) · [Build checks](.github/workflows/ci.yml)
 
-This application provides a centralized system where users can explore hotels, check availability, and complete bookings through a secure and structured workflow.
+## Try it locally
 
+Use a JDK 17, Maven 3.9+, Node.js 22 and npm. The demo starts four hotels and sixteen rooms in a temporary H2 database. It binds the API to your local machine, disables email and resets data on shutdown.
 
-- Team Contributions
+Clone the repository and open two terminals in its root.
 
-🔹 Mohan (Backend Developer)
+```bash
+git clone https://github.com/mullaimaruthua23/Hotel-Booking.git
+cd Hotel-Booking
+```
 
-Designed the data model (entities) for hotels, rooms, bookings, and users
-Implemented repository layer for database operations using Spring Data JPA
-Built REST controllers to handle client requests and responses
-Integrated backend with MySQL database
-Managed GitHub repository, commits, and version control
-Ensured proper API structure and data flow between layers
+**Terminal 1 — API** (Bash with OpenSSL)
 
----
+```bash
+export JWT_SECRET="$(openssl rand -base64 32)"
+read -rsp "Choose a local demo admin password: " DEMO_ADMIN_PASSWORD
+export DEMO_ADMIN_PASSWORD
+mvn -f backend/pom.xml spring-boot:run -Dspring-boot.run.profiles=demo
+```
 
-🔹 Mullai (Backend Developer)
+For Windows PowerShell, use these commands instead.
 
-Implemented authentication and authorization (secure login & access control)
-Configured Spring Security for protected endpoints
-Added input validation and API security measures
-Worked on performance improvements and backend enhancements
-Ensured secure communication between frontend and backend
+```powershell
+$key = New-Object byte[] 32
+$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+$rng.GetBytes($key)
+$rng.Dispose()
+$env:JWT_SECRET = [Convert]::ToBase64String($key)
+$env:DEMO_ADMIN_PASSWORD = [System.Net.NetworkCredential]::new('', (Read-Host 'Choose a local demo admin password' -AsSecureString)).Password
+mvn -f backend/pom.xml spring-boot:run "-Dspring-boot.run.profiles=demo"
+```
 
----
+**Terminal 2 — React client**
 
-🎨 Frontend Developers
+```bash
+cd frontend
+npm ci
+npm run dev
+```
 
-Bala 
+Open [localhost:5173](http://localhost:5173). The development server proxies `/api` to port 8080.
 
-Naveen
+1. Choose **Create account** and register as a guest.
+2. Open **Browse Hotels**, select a hotel, choose dates and check room availability.
+3. Reserve a room. In **My Bookings**, review the total or cancel the reservation.
+4. Sign out and log in as `admin@example.test` with the password you chose. Check the dashboard, edit a hotel or add a room.
 
-Developed user interface (UI) for hotel browsing and booking
-Integrated frontend with backend APIs
+## How booking works
 
-Implemented:
+| Rule | Implementation |
+| --- | --- |
+| Price | Number of nights × nightly rate in INR. A two-night stay at ₹2,000 costs ₹4,000. |
+| Availability | Check-in is inclusive and check-out is exclusive. A guest can arrive on another guest's departure date. |
+| Concurrent requests | The API locks the room row inside a transaction, checks for overlapping confirmed stays, then saves the booking. |
+| Validation | The server checks dates, room capacity, hotel membership and availability even if the browser has stale results. |
+| Access | Registration creates a guest. Spring Security authenticates bearer tokens. Guests can read and cancel their own reservations. Admin routes require the admin role. |
+| Status | A confirmed booking can be cancelled or marked completed at or after check-out. Closed bookings cannot be reopened. |
 
-Search and filtering UI
-Booking forms
-User-friendly navigation
-Ensured responsive design across devices
+## API overview
 
+| Method | Path | Access |
+| --- | --- | --- |
+| POST | `/api/auth/register`, `/api/auth/login` | Public |
+| GET | `/api/hotels`, `/api/hotels/search?location=Goa` | Public |
+| GET | `/api/hotels/{id}/rooms/available?checkIn=YYYY-MM-DD&checkOut=YYYY-MM-DD` | Public |
+| POST | `/api/bookings` | Signed in |
+| GET | `/api/bookings/my`, `/api/bookings/{id}` | Owner |
+| PUT | `/api/bookings/{id}/cancel` | Owner |
+| GET | `/api/admin/dashboard`, `/api/admin/bookings` | Admin |
+| POST | `/api/admin/hotels`, `/api/admin/rooms` | Admin |
+| PUT | `/api/admin/hotels/{id}`, `/api/admin/bookings/{id}/status?status=CANCELLED` | Admin |
 
+## Persistent development database
 
----
+Start MySQL 8 with a dedicated `hotel_book` schema. Set `DB_USER`, `DB_PASSWORD` and a stable random Base64 `JWT_SECRET` of at least 32 decoded bytes in the server environment. Optionally set `DB_URL` to override `jdbc:mysql://localhost:3306/hotel_book`. Run `mvn -f backend/pom.xml spring-boot:run` without the demo profile.
 
-⚙️ Workflow Process
+MySQL mode starts without seeded accounts. Register your account, then have the database owner assign it the ADMIN role in the users table and sign in again. Hibernate updates the development schema on startup. Back up existing data before schema changes. Replace any credentials or seeded passwords previously shared in source control.
 
-🔄 End-to-End Booking Flow
+SMTP is optional. Set `MAIL_ENABLED=true`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME` and `MAIL_PASSWORD` to enable notifications. Keep secrets out of Git and the browser bundle.
 
-graph TD
+## Run the checks
 
-[User Visits Website] 
-    --> [Browse Hotels & Rooms]
-      --> [Apply Filters (Location, Price, Amenities)]
-        --> D[Select Room]
-         --> E[Send Request to Backend API]
-          --> F[Controller Layer]
-           --> G[Service Layer]
-            --> H[Repository Layer]
-             --> I[(MySQL Database)]
-              --> J[Check Availability]
-               --> K[Return Response]
-                --> L[Display Booking Details]
-                 --> M[User Confirms Booking]
-                  --> N[Secure API Call]
-                   --> O[Authentication & Authorization]
-                    --> P[Save Booking in Database]
-                     --> Q[Update Room Availability]
-                      --> R[Send Confirmation Response]
-                       --> S[Frontend Displays Success Message]
-                        --> T[Optional: Email Confirmation]
+```bash
+mvn -B -f backend/pom.xml verify
+cd frontend
+npm ci
+npm run build
+```
 
+The JUnit suite starts a local HTTP server with H2 and exercises role checks, guest ownership, cancellation, pricing, invalid input, overlapping dates, adjacent stays and concurrent booking attempts. The GitHub Actions workflow runs the Maven and frontend builds on pushes and pull requests.
 
----
+**Scope** — This is a portfolio demo. The dashboard sums confirmed and completed booking values. No payment or refund is processed. H2 tests do not establish MySQL concurrency behavior. Production deployment would also need versioned database migrations, hardened session storage and operational monitoring.
 
-✨ Core Features
+## Team contributions
 
-Customer Enablement
-Browse hotels, rooms, and amenities
-Simple and secure booking process
-
-
-
----
-
-Functional Features
-
-Centralized system for:
-Hotels
-Room categories
-Pricing
-Facilities
-
-
-Advanced search:
-
-Locatio
-Dates
-Price range
-Amenities
-Real-time availability updates
-Secure APIs:
-Authentication
-Authorization
-Rate limiting
-API validation:
-Postman
-Swagger
-
-
----
-
-🌟 Stretch Features
-
-Email confirmation with booking details
-Booking history with rebooking option
-
-Promotions:
-
-Discount codes
-Loyalty rewards
-Seasonal offers
-
-
-
-
----
-
-🛠️ Tech Stack
-
-Backend
-Java
-Spring Boot
-REST APIs
-MySQL
-
-
-Frontend
-
-React (or similar modern framework)
-Tools
-Git & GitHub
-Postman
-Swagger
-
-
-
----
-
-🔗 Repository
-
-👉 https://github.com/Mohanv204/hotelbooking-full.git
-
-> All project updates and contributions are maintained in the repository with complete version history.
-
-
-
-
----
-
-📌 Future Improvements
-
-Payment gateway integration
-Mobile application support
-Smart recommendation system
-Admin dashboard
-
+| Contributor | Original responsibilities |
+| --- | --- |
+| Mullai | Authentication, authorization, Spring Security, validation and backend improvements |
+| Mohan | Data model, repositories, REST controllers, MySQL integration and version control |
+| Bala and Naveen | Hotel search, booking forms, responsive interface and API integration |
